@@ -58,13 +58,18 @@ function lock(i){v.innerHTML=`<div class="n">CONTENU RÉSERVÉ</div><h2 class="t
  ac.onclick=()=>{const n=cd.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(n.length==8&&HS.includes(sha(n+SALT))){ls.set('act','1');show(i)}else er.textContent='Code incorrect. Vérifie et réessaie.'}}
 
 const PL=`<div class="pl"><button id="pp">▶ Écouter</button><button class="g" id="sp">⏹</button><select id="rt"><option value="0.8">Lent</option><option value="1">Normal</option><option value="1.2">Rapide</option></select><span id="st"></span></div>`;
+let WL=null;
+async function lockScreen(){try{if(navigator.wakeLock&&!WL){WL=await navigator.wakeLock.request('screen');WL.addEventListener('release',()=>{WL=null})}}catch(e){}}
+function unlockScreen(){try{WL&&WL.release()}catch(e){}WL=null}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&on){stopA(false);const b=document.getElementById('pp'),s=document.getElementById('st');if(b)b.textContent='▶ Reprendre';if(s)s.textContent='En pause'}});
 let q=[],qi=0,on=false,gen=0,keep,pt,els=[],VO=null,rate=+(ls.get('rate')||1);
 const SS=window.speechSynthesis;
 if(SS){SS.getVoices();SS.onvoiceschanged=()=>{VO=null}}
 function sents(t){const a=(t.match(/[^.!?;:]+[.!?;:]?\s*/g)||[t]).map(s=>s.trim()).filter(Boolean),o=[];for(let s of a){while(s.length>130){let k=s.lastIndexOf(',',130);if(k<40)k=s.lastIndexOf(' ',130);o.push(s.slice(0,k+1).trim());s=s.slice(k+1).trim()}if(s)o.push(s)}return o}
 function vo(){if(VO)return VO;const v=SS.getVoices().filter(x=>/^fr/i.test(x.lang));return VO=v.find(x=>/fr[-_]FR/i.test(x.lang)&&x.localService)||v.find(x=>x.localService)||v[0]||null}
 function mark(r){els.forEach(x=>x.classList.remove('rd'));const x=els[r];if(x){x.classList.add('rd');x.scrollIntoView({block:'center',behavior:'smooth'})}}
-function say(){clearInterval(pt);if(!on)return;if(qi>=q.length){stopA();return}
+function nextAuto(){const n=cur==-2?0:cur+1;stopA();q=[];if(n>=D.chap.length){const s=document.getElementById('st');if(s)s.textContent='Fin du livre.';return}show(n);if(!ok(n))return;setTimeout(()=>{const b=document.getElementById('pp');if(b)b.click()},500)}
+function say(){clearInterval(pt);if(!on)return;lockScreen();if(qi>=q.length){nextAuto();return}
  const my=gen,it=q[qi],t0=Date.now();let ok=false,started=false,quiet=0;
  const adv=()=>{if(ok||my!==gen)return;ok=true;clearInterval(pt);qi++;say()};
  mark(it.r);st.textContent='Préparation de la voix…';
@@ -76,11 +81,11 @@ function say(){clearInterval(pt);if(!on)return;if(qi>=q.length){stopA();return}
  pt=setInterval(()=>{if(my!==gen)return;const el=Date.now()-t0;
   if(SS.speaking){started=true;quiet=0}else if(started&&++quiet>=3)return adv();
   if(el>it.s.length*150/rate+9000){if(!started){stopA(false);st.textContent='Le moteur vocal ne répond pas. Vérifie la synthèse vocale Google du téléphone.';return}adv()}},250)}
-function stopA(reset){on=false;gen++;clearInterval(pt);try{SS.cancel()}catch(e){}if(reset!==false){qi=0;els.forEach(x=>x.classList.remove('rd'))}const b=document.getElementById('pp');if(b)b.textContent='▶ Écouter';const s=document.getElementById('st');if(s&&reset!==false)s.textContent=''}
+function stopA(reset){on=false;gen++;unlockScreen();clearInterval(pt);try{SS.cancel()}catch(e){}if(reset!==false){qi=0;els.forEach(x=>x.classList.remove('rd'))}const b=document.getElementById('pp');if(b)b.textContent='▶ Écouter';const s=document.getElementById('st');if(s&&reset!==false)s.textContent=''}
 function bindA(){const b=document.getElementById('pp');if(!b)return;if(!SS){st.textContent='Lecture audio non disponible sur cet appareil.';return}
  rt.value=String(rate);rt.onchange=()=>{rate=+rt.value;ls.set('rate',rate);if(on){stopA(false);on=true;gen++;setTimeout(say,150)}};
  b.onclick=()=>{if(on){stopA(false);b.textContent='▶ Reprendre';st.textContent='En pause';return}
-  if(!q.length||qi>=q.length){els=[...v.querySelectorAll('h2.t,p,.box:not(.sy),.sy li')].filter(x=>!x.closest('.pl'));
+  if(!q.length||qi>=q.length){els=[...v.querySelectorAll('div.n,h2.t,p,.box:not(.sy),.sy li')].filter(x=>!x.closest('.pl'));
    q=els.flatMap((el,r)=>{const c=el.cloneNode(true);c.querySelectorAll('b').forEach(x=>x.textContent=x.textContent.toLowerCase()+'. ');return sents(c.textContent.replace(/\s+/g,' ').trim()).map(s=>({s,r}))});qi=0}
   on=true;gen++;b.textContent='⏸ Pause';say()};
  sp.onclick=()=>{stopA();q=[]}}
